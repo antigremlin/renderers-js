@@ -5,6 +5,7 @@ import { Fragment, fragment, getExportAllFragment, mergeFragments } from '../uti
 export function getRootIndexPageFragment(scope: {
     accountsToExport: AccountNode[];
     definedTypesToExport: DefinedTypeNode[];
+    emitNodeEsmSpecifiers?: boolean;
     instructionsToExport: InstructionNode[];
     pdasToExport: PdaNode[];
     programsToExport: ProgramNode[];
@@ -20,15 +21,18 @@ export function getRootIndexPageFragment(scope: {
     }
 
     const programsWithErrorsToExport = scope.programsToExport.filter(p => p.errors.length > 0);
+    const emitNodeEsmSpecifiers = scope.emitNodeEsmSpecifiers ?? false;
 
     return mergeFragments(
         [
-            scope.accountsToExport.length > 0 ? getExportAllFragment('./accounts') : undefined,
-            programsWithErrorsToExport.length > 0 ? getExportAllFragment('./errors') : undefined,
-            scope.instructionsToExport.length > 0 ? getExportAllFragment('./instructions') : undefined,
-            scope.pdasToExport.length > 0 ? getExportAllFragment('./pdas') : undefined,
-            scope.programsToExport.length > 0 ? getExportAllFragment('./programs') : undefined,
-            scope.definedTypesToExport.length > 0 ? getExportAllFragment('./types') : undefined,
+            scope.accountsToExport.length > 0 ? getExportAllFragment('./accounts', emitNodeEsmSpecifiers) : undefined,
+            programsWithErrorsToExport.length > 0 ? getExportAllFragment('./errors', emitNodeEsmSpecifiers) : undefined,
+            scope.instructionsToExport.length > 0
+                ? getExportAllFragment('./instructions', emitNodeEsmSpecifiers)
+                : undefined,
+            scope.pdasToExport.length > 0 ? getExportAllFragment('./pdas', emitNodeEsmSpecifiers) : undefined,
+            scope.programsToExport.length > 0 ? getExportAllFragment('./programs', emitNodeEsmSpecifiers) : undefined,
+            scope.definedTypesToExport.length > 0 ? getExportAllFragment('./types', emitNodeEsmSpecifiers) : undefined,
         ],
         cs => cs.join('\n'),
     );

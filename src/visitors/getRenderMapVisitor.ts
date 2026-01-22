@@ -57,6 +57,7 @@ export function getRenderMapVisitor(options: GetRenderMapOptions = {}) {
         customInstructionData,
         dependencyMap: options.dependencyMap ?? {},
         dependencyVersions: options.dependencyVersions ?? {},
+        emitNodeEsmSpecifiers: options.emitNodeEsmSpecifiers ?? false,
         getImportFrom: getImportFromFactory(options.linkOverrides ?? {}, customAccountData, customInstructionData),
         linkables,
         nameApi: getNameApi({ ...DEFAULT_NAME_TRANSFORMERS, ...options.nameTransformers }),
@@ -174,6 +175,7 @@ export function getRenderMapVisitor(options: GetRenderMapOptions = {}) {
                         ...renderScope,
                         accountsToExport,
                         definedTypesToExport,
+                        emitNodeEsmSpecifiers: renderScope.emitNodeEsmSpecifiers,
                         instructionsToExport,
                         pdasToExport,
                         programsToExport,
@@ -181,14 +183,26 @@ export function getRenderMapVisitor(options: GetRenderMapOptions = {}) {
 
                     return mergeRenderMaps([
                         createRenderMap({
-                            ['accounts/index.ts']: asPage(getIndexPageFragment(accountsToExport)),
-                            ['errors/index.ts']: asPage(getIndexPageFragment(programsWithErrorsToExport)),
+                            ['accounts/index.ts']: asPage(
+                                getIndexPageFragment(accountsToExport, renderScope.emitNodeEsmSpecifiers),
+                            ),
+                            ['errors/index.ts']: asPage(
+                                getIndexPageFragment(programsWithErrorsToExport, renderScope.emitNodeEsmSpecifiers),
+                            ),
                             ['index.ts']: asPage(getRootIndexPageFragment(scope)),
-                            ['instructions/index.ts']: asPage(getIndexPageFragment(instructionsToExport)),
-                            ['pdas/index.ts']: asPage(getIndexPageFragment(pdasToExport)),
-                            ['programs/index.ts']: asPage(getIndexPageFragment(programsToExport)),
+                            ['instructions/index.ts']: asPage(
+                                getIndexPageFragment(instructionsToExport, renderScope.emitNodeEsmSpecifiers),
+                            ),
+                            ['pdas/index.ts']: asPage(
+                                getIndexPageFragment(pdasToExport, renderScope.emitNodeEsmSpecifiers),
+                            ),
+                            ['programs/index.ts']: asPage(
+                                getIndexPageFragment(programsToExport, renderScope.emitNodeEsmSpecifiers),
+                            ),
                             ['shared/index.ts']: hasAnythingToExport ? asPage(getSharedPageFragment()) : undefined,
-                            ['types/index.ts']: asPage(getIndexPageFragment(definedTypesToExport)),
+                            ['types/index.ts']: asPage(
+                                getIndexPageFragment(definedTypesToExport, renderScope.emitNodeEsmSpecifiers),
+                            ),
                         }),
                         ...getAllPrograms(node).map(p => visit(p, self)),
                     ]);

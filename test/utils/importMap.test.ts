@@ -355,4 +355,29 @@ describe('importMapToString', () => {
             "import { type Address } from '@acme/solana-addresses';",
         );
     });
+
+    test('it rewrites relative import specifiers for Node ESM when enabled', () => {
+        let importMap = createImportMap();
+        importMap = addToImportMap(importMap, '../types', ['type MyType']);
+        importMap = addToImportMap(importMap, '../instructions', ['getInstruction']);
+        importMap = addToImportMap(importMap, './index', ['Foo']);
+        importMap = addToImportMap(importMap, './bar', ['Baz']);
+        importMap = addToImportMap(importMap, '@solana/kit', ['pipe']);
+
+        const output = importMapToString(importMap, {}, false, true);
+
+        expect(output).toContain("from '../types/index.js'");
+        expect(output).toContain("from '../instructions/index.js'");
+        expect(output).toContain("from './index.js'");
+        expect(output).toContain("from './bar.js'");
+        expect(output).toContain("from '@solana/kit'");
+    });
+
+    test('it rewrites internal alias overrides to index.js for Node ESM', () => {
+        const importMap = addToImportMap(createImportMap(), 'generatedTypes', ['type MyType']);
+
+        const output = importMapToString(importMap, { generatedTypes: '.' }, false, true);
+
+        expect(output).toBe("import { type MyType } from './index.js';");
+    });
 });
