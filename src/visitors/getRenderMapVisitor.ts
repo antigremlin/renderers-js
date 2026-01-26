@@ -10,6 +10,7 @@ import {
 import { createRenderMap, mergeRenderMaps } from '@codama/renderers-core';
 import {
     extendVisitor,
+    findProgramNodeFromPath,
     getByteSizeVisitor,
     getResolvedInstructionInputsVisitor,
     LinkableDictionary,
@@ -25,6 +26,7 @@ import {
     getAccountPageFragment,
     getErrorPageFragment,
     getIndexPageFragment,
+    getIndexPageFragmentFromPaths,
     getInstructionPageFragment,
     getPdaPageFragment,
     getProgramPageFragment,
@@ -83,6 +85,21 @@ export function getRenderMapVisitor(options: GetRenderMapOptions = {}) {
         }) as TFragment;
     };
 
+    const instructionDependencyMap = {
+        errors: '../../errors',
+        generated: '../..',
+        generatedAccounts: '../../accounts',
+        generatedErrors: '../../errors',
+        generatedInstructions: '../../instructions',
+        generatedPdas: '../../pdas',
+        generatedPrograms: '../../programs',
+        generatedTypes: '../../types',
+        hooked: '../../../hooked',
+        shared: '../../shared',
+        types: '../../types',
+        ...renderScopeWithTypeManifestVisitor.dependencyMap,
+    };
+
     return pipe(
         staticVisitor(() => createRenderMap<Fragment>(), {
             keys: ['rootNode', 'programNode', 'pdaNode', 'accountNode', 'definedTypeNode', 'instructionNode'],
@@ -112,15 +129,21 @@ export function getRenderMapVisitor(options: GetRenderMapOptions = {}) {
                 },
 
                 visitInstruction(node) {
+                    const instructionPath = stack.getPath('instructionNode');
+                    const programNode = findProgramNodeFromPath(instructionPath);
+                    if (!programNode) {
+                        throw new Error('Instruction must be visited inside a program.');
+                    }
                     return createRenderMap(
-                        `instructions/${camelCase(node.name)}.ts`,
+                        `instructions/${camelCase(programNode.name)}/${camelCase(node.name)}.ts`,
                         asPage(
                             getInstructionPageFragment({
                                 ...renderScope,
-                                instructionPath: stack.getPath('instructionNode'),
+                                instructionPath,
                                 resolvedInputs: visit(node, resolvedInstructionInputVisitor),
                                 size: visit(node, byteSizeVisitor),
                             }),
+                            instructionDependencyMap,
                         ),
                     );
                 },
@@ -164,6 +187,13 @@ export function getRenderMapVisitor(options: GetRenderMapOptions = {}) {
                     const instructionsToExport = getAllInstructionsWithSubs(node, {
                         leavesOnly: !renderScope.renderParentInstructions,
                     }).filter(isNotInternal);
+                    const instructionPathsToExport = getAllPrograms(node).flatMap(program =>
+                        getAllInstructionsWithSubs(program, {
+                            leavesOnly: !renderScope.renderParentInstructions,
+                        })
+                            .filter(isNotInternal)
+                            .map(instruction => `${camelCase(program.name)}/${camelCase(instruction.name)}`),
+                    );
                     const definedTypesToExport = getAllDefinedTypes(node).filter(isNotInternal);
                     const hasAnythingToExport =
                         programsToExport.length > 0 ||
@@ -191,7 +221,10 @@ export function getRenderMapVisitor(options: GetRenderMapOptions = {}) {
                             ),
                             ['index.ts']: asPage(getRootIndexPageFragment(scope)),
                             ['instructions/index.ts']: asPage(
-                                getIndexPageFragment(instructionsToExport, renderScope.emitNodeEsmSpecifiers),
+                                getIndexPageFragmentFromPaths(
+                                    instructionPathsToExport,
+                                    renderScope.emitNodeEsmSpecifiers,
+                                ),
                             ),
                             ['pdas/index.ts']: asPage(
                                 getIndexPageFragment(pdasToExport, renderScope.emitNodeEsmSpecifiers),

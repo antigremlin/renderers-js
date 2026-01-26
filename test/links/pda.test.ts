@@ -37,11 +37,11 @@ test('it imports functions from the linked pda', async () => {
     const renderMap = visit(node, getRenderMapVisitor());
 
     // Then we expect the following to be exported.
-    await renderMapContains(renderMap, 'instructions/createCounter.ts', ['await findCounterPda()']);
+    await renderMapContains(renderMap, 'instructions/myProgram/createCounter.ts', ['await findCounterPda()']);
 
     // And we expect the following imports.
-    await renderMapContainsImports(renderMap, 'instructions/createCounter.ts', {
-        '../pdas': ['findCounterPda'],
+    await renderMapContainsImports(renderMap, 'instructions/myProgram/createCounter.ts', {
+        '../../pdas': ['findCounterPda'],
     });
 });
 
@@ -77,10 +77,10 @@ test('it can override the import of a linked account', async () => {
     );
 
     // Then we expect the following to be exported.
-    await renderMapContains(renderMap, 'instructions/createCounter.ts', ['await findCounterPda()']);
+    await renderMapContains(renderMap, 'instructions/myProgram/createCounter.ts', ['await findCounterPda()']);
 
     // And we expect the imports to be overridden.
-    await renderMapContainsImports(renderMap, 'instructions/createCounter.ts', {
-        '../../hooked': ['findCounterPda'],
+    await renderMapContainsImports(renderMap, 'instructions/myProgram/createCounter.ts', {
+        '../../../hooked': ['findCounterPda'],
     });
 });

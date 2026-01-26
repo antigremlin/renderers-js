@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { getRenderMapVisitor } from '../src';
 import { renderMapContains } from './_setup';
 
-test('it overwrites instruction files when programs share instruction names', async () => {
+test('it namespaces instruction files by program name', async () => {
     const node = rootNode(
         programNode({
             instructions: [instructionNode({ name: 'initialize' })],
@@ -24,15 +24,12 @@ test('it overwrites instruction files when programs share instruction names', as
 
     const renderMap = visit(node, getRenderMapVisitor());
 
-    await renderMapContains(renderMap, 'instructions/initialize.ts', ['export function getInitializeInstruction']);
-
-    const instructionContent = getFromRenderMap(renderMap, 'instructions/initialize.ts').content;
-    const hasAlpha = instructionContent.includes('ALPHA_PROGRAM_PROGRAM_ADDRESS');
-    const hasBeta = instructionContent.includes('BETA_PROGRAM_PROGRAM_ADDRESS');
-    expect(hasAlpha || hasBeta).toBe(true);
-    expect(hasAlpha && hasBeta).toBe(false);
+    await renderMapContains(renderMap, 'instructions/alpha/initialize.ts', ['ALPHA_PROGRAM_PROGRAM_ADDRESS']);
+    await renderMapContains(renderMap, 'instructions/beta/initialize.ts', ['BETA_PROGRAM_PROGRAM_ADDRESS']);
 
     const indexContent = getFromRenderMap(renderMap, 'instructions/index.ts').content;
-    const exportMatches = indexContent.match(/export \* from '\.\/initialize';/g) ?? [];
-    expect(exportMatches).toHaveLength(2);
+    const alphaExports = indexContent.match(/export \* from '\.\/alpha\/initialize';/g) ?? [];
+    const betaExports = indexContent.match(/export \* from '\.\/beta\/initialize';/g) ?? [];
+    expect(alphaExports).toHaveLength(1);
+    expect(betaExports).toHaveLength(1);
 });
