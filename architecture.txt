@@ -1,0 +1,120 @@
+
+❯ Read ~/src/solana/codama/2026-01-20-architecture.txt for context on Codama.
+  This repo is the JavaScript/TypeScript code generator for Codama.
+  Explore this repo and tell me about it.
+
+⏺ I'll read the architecture document first, then explore this repository.
+
+⏺ Read(~/src/solana/codama/2026-01-20-architecture.txt)
+  ⎿  Read 351 lines
+
+⏺ Explore(Explore codama-renderers-js repository)
+  ⎿  Done (39 tool uses · 82.4k tokens · 1m 20s)
+
+⏺ Based on the architecture document and my exploration, here's a comprehensive
+  overview of the codama-renderers-js repository:
+
+  Overview
+
+  codama-renderers-js is the JavaScript/TypeScript code generator for the Codama
+   framework. It transforms Solana program IDL definitions into type-safe,
+  production-ready JavaScript/TypeScript client libraries compatible with
+  @solana/kit.
+
+  Architecture & Structure
+
+  The repository follows a visitor-based code generation architecture:
+
+  Codama IDL → AST Traversal → Fragment Generation → RenderMap → Formatted Code
+
+  Key Directories:
+  - src/visitors/ - Core rendering logic (renderVisitor, getRenderMapVisitor, getTypeManifestVisitor)
+  - src/fragments/ - 40+ code template generators for accounts, instructions, types, PDAs, programs
+  - src/utils/ - Import management, fragment composition, name transformers, formatting
+  - test/ - Comprehensive unit, integration, and E2E tests
+
+  Code Generation Capabilities
+
+  The renderer generates complete Solana client libraries:
+
+  1. Type System:
+  - Strict/loose type definitions with full codec support (encoders/decoders)
+  - Enum types (scalar and discriminated unions)
+  - All Solana types: numbers, strings, public keys, addresses, amounts
+  - Advanced types: size prefix, hidden prefix/suffix, offsets, sentinels, zeroable options
+
+  2. Instructions:
+  - Sync/async instruction builders
+  - Input validation and default values
+  - Remaining accounts handling
+  - Parse functions to decode instruction data
+  - Byte delta calculations
+
+  3. Accounts:
+  - Fetch functions (single, all, maybe, with PDA seeds)
+  - Account size calculations
+  - Custom account data support
+
+  4. PDAs (Program Derived Addresses):
+  - Type-safe PDA finding functions
+  - Seed helper utilities
+
+  5. Programs:
+  - Program address constants
+  - Error definitions
+  - Auto-generated barrel files (index.ts)
+
+  Integration with Codama
+
+  Extends the Codama framework through:
+
+  1. Visitor Pattern - Implements rootNodeVisitor from @codama/visitors-core
+  2. RenderMap System - From @codama/renderers-core for organizing generated code
+  3. Fragment Composition - Template strings with tracked imports
+  4. Type Manifest - Generates encoding/decoding metadata
+
+  Entry Point:
+  renderVisitor(outputPath, {
+    asyncResolvers: [...],
+    emitNodeEsmSpecifiers: true,
+    formatCode: true,
+    // ... extensive configuration options
+  })
+
+  Multi-Platform Support
+
+  Built with tsup to generate 6 output formats:
+  - Node.js (CommonJS .node.cjs + ESM .node.mjs)
+  - Browser (CommonJS .browser.cjs + ESM .browser.mjs)
+  - React Native (ESM .react-native.mjs)
+  - IIFE (minified production build)
+
+  Testing Strategy
+
+  Vitest with three environments (Node, Browser, React Native):
+
+  1. Unit Tests - Individual component testing (fragments, utils, pages)
+  2. Integration Tests - Link overrides, import maps, package.json sync
+  3. E2E Tests (test/e2e/) - Real IDL examples (Anchor, Token, Memo, System programs) against live validator
+  4. Export Tests - CJS/ESM compatibility verification
+  5. Tree-shaking Tests - Agadoo verification
+
+  Notable Features
+
+  - Node ESM Support - emitNodeEsmSpecifiers adds .js extensions for pure ESM
+  - Custom Data - Override specific account/instruction implementations
+  - Link Overrides - Remap import paths for generated nodes
+  - Name Transformers - 50+ customization points for generated names
+  - Package.json Sync - Auto-detects and adds required @solana/* dependencies
+  - Prettier Integration - Configurable code formatting
+
+  Key Dependencies
+
+  - @codama/nodes, @codama/renderers-core, @codama/visitors-core - Core Codama infrastructure
+  - @solana/codecs-strings - Solana encoding utilities
+
+  ---
+  Summary: This is a sophisticated, production-grade code generator that sits at
+   the output layer of the Codama framework, transforming abstract IDL
+  definitions into polished, type-safe JavaScript/TypeScript clients for Solana
+  programs with extensive customization and multi-platform support.

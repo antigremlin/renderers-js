@@ -1,0 +1,360 @@
+❯ Tell me more about customs data, link overrides, and name transformers
+
+⏺ I'll explore the implementation of these three key customization features.
+
+  ---
+  1. Custom Data (customAccountData & customInstructionData)
+
+  Custom data allows you to skip generating the data types for specific accounts
+   or instructions and instead import them from your own implementations.
+
+  Purpose
+
+  - Manually implement complex account/instruction data structures
+  - Integrate with existing handwritten code
+  - Override generated types with custom logic
+
+  Configuration Options
+
+  You can pass either a simple string or a detailed object:
+
+  // Simple form - just the name
+  customAccountData: ['counter']
+
+  // Detailed form - full control
+  customAccountData: [{
+      name: 'counter',           // Account/instruction name
+      extract: false,            // Whether to extract the type definition
+      extractAs: 'CounterData',  // Name for extracted type (if extract=true)
+      importAs: 'CounterAccountData', // Name to import
+      importFrom: 'hooked'       // Module to import from
+  }]
+
+  Default behavior:
+  - extract: false - Don't generate the type definition
+  - importAs: ${name}AccountData or ${name}InstructionData
+  - importFrom: 'hooked' - Imports from hooked/ directory by default
+
+  How It Works
+
+  Without custom data:
+  // Generated in accounts/counter.ts
+  export type CounterAccountData = { value: number };
+  export function getCounterAccountDataEncoder() { ... }
+  export function getCounterAccountDataDecoder() { ... }
+
+  With custom data (extract=false):
+  // In accounts/counter.ts - imports from your custom location
+  import { CounterAccountData, getCounterAccountDataDecoder } from
+  '../../hooked';
+
+  // No type definition generated - uses your implementation
+
+  With custom data (extract=true):
+  // Generated in types/counterAccountData.ts - for YOU to import
+  export type CounterAccountData = { value: number };
+  export function getCounterAccountDataEncoder() { ... }
+
+  // Then in accounts/counter.ts - imports from custom location
+  import { CounterAccountData, getCounterAccountDataDecoder } from
+  '../../someModule';
+
+  Example from Tests
+
+  renderVisitor(path, {
+      customAccountData: [{
+          name: 'counter',
+          extract: true,          // Generate type separately
+          importFrom: 'someModule' // Import from custom module
+      }]
+  })
+
+  // Result:
+  // 1. types/counterAccountData.ts is generated with type definition
+  // 2. accounts/counter.ts imports from 'someModule' instead of local
+  definition
+
+  Use Cases
+
+  - Custom serialization/deserialization logic
+  - Integration with existing codebases
+  - Special handling for complex nested structures
+  - Performance-optimized implementations
+
+  ---
+  2. Link Overrides
+
+  Link overrides control where imports come from when one generated file
+  references another.
+
+  Purpose
+
+  - Redirect imports to custom implementations
+  - Organize code in custom folder structures
+  - Mix generated and handwritten code
+
+  Configuration
+
+  linkOverrides: {
+      accounts: { counter: 'hooked' },
+      definedTypes: { myType: 'custom/types' },
+      instructions: { transfer: 'hooked' },
+      pdas: { userPda: 'hooked' },
+      programs: { myProgram: 'custom' },
+      resolvers: { myResolver: 'hooked' }
+  }
+
+  Default Import Paths
+
+  Without overrides, generated code uses these import paths:
+  ┌─────────────────────┬───────────────────────┐
+  │      Node Type      │  Default Import Path  │
+  ├─────────────────────┼───────────────────────┤
+  │ accountLinkNode     │ generatedAccounts     │
+  ├─────────────────────┼───────────────────────┤
+  │ definedTypeLinkNode │ generatedTypes        │
+  ├─────────────────────┼───────────────────────┤
+  │ instructionLinkNode │ generatedInstructions │
+  ├─────────────────────┼───────────────────────┤
+  │ pdaLinkNode         │ generatedPdas         │
+  ├─────────────────────┼───────────────────────┤
+  │ programLinkNode     │ generatedPrograms     │
+  ├─────────────────────┼───────────────────────┤
+  │ resolverValueNode   │ hooked                │
+  └─────────────────────┴───────────────────────┘
+  How It Works
+
+  Without link override:
+  // In instructions/createCounter.ts
+  import { getCounterSize } from '../accounts';
+
+  With link override:
+  renderVisitor(path, {
+      linkOverrides: {
+          accounts: { counter: 'hooked' }
+      }
+  })
+
+  // Result in instructions/createCounter.ts
+  import { getCounterSize } from '../../hooked';
+
+  Integration with Custom Data
+
+  Custom data automatically sets up link overrides! When you specify:
+
+  customAccountData: [{
+      name: 'counter',
+      importFrom: 'someModule',
+      importAs: 'CounterAccountData'
+  }]
+
+  This internally creates:
+  linkOverrides: {
+      definedTypes: {
+          counterAccountData: 'someModule'
+      }
+  }
+
+  Example from Tests (test/links/account.test.ts:34-65)
+
+  // Given: Account 'counter' with size calculation
+  programNode({
+      accounts: [accountNode({ name: 'counter', size: 42 })],
+      instructions: [
+          instructionNode({
+              byteDeltas: [instructionByteDeltaNode(accountLinkNode('counter'))]
+          })
+      ]
+  })
+
+  // Without override:
+  import { getCounterSize } from '../accounts';
+
+  // With override:
+  linkOverrides: { accounts: { counter: 'hooked' } }
+  import { getCounterSize } from '../../hooked';
+
+  ---
+  3. Name Transformers
+
+  Name transformers allow you to customize every generated name in the output
+  code - functions, types, constants, everything.
+
+  Purpose
+
+  - Match your project's naming conventions
+  - Avoid naming conflicts
+  - Customize API style (e.g., get vs fetch prefixes)
+
+  Configuration
+
+  There are 60 transformer keys covering every generated identifier:
+
+  renderVisitor(path, {
+      nameTransformers: {
+          // Functions
+          accountFetchFunction: (name) => `get${pascalCase(name)}`,
+          instructionAsyncFunction: (name) => `${camelCase(name)}Async`,
+          pdaFindFunction: (name) => `derive${pascalCase(name)}Address`,
+
+          // Types
+          dataType: (name) => `${pascalCase(name)}Data`,
+          instructionType: (name) => `${pascalCase(name)}Ix`,
+
+          // Constants
+          constant: (name) => `${name.toUpperCase()}_CONST`,
+
+          // Discriminated unions
+          discriminatedUnionDiscriminator: () => 'type', // Change __kind to
+  type
+          discriminatedUnionVariant: (name) => pascalCase(name)
+      }
+  })
+
+  Helper Functions Available
+
+  Each transformer receives a helpers object with case converters:
+
+  type NameTransformer = (name: string, helpers: {
+      camelCase: (name: string) => string;    // myVariable
+      capitalize: (name: string) => string;   // MyVariable
+      kebabCase: (name: string) => string;    // my-variable
+      pascalCase: (name: string) => string;   // MyVariable
+      snakeCase: (name: string) => string;    // my_variable
+      titleCase: (name: string) => string;    // My Variable
+  }) => string;
+
+  All 60 Transformer Keys
+
+  Account-related:
+  - accountDecodeFunction - decodeCounter
+  - accountFetchFunction - fetchCounter
+  - accountFetchMaybeFunction - fetchMaybeCounter
+  - accountFetchAllFunction - fetchAllCounter
+  - accountFetchAllMaybeFunction - fetchAllMaybeCounter
+  - accountFetchFromSeedsFunction - fetchCounterFromSeeds
+  - accountFetchMaybeFromSeedsFunction - fetchMaybeCounterFromSeeds
+  - accountGetSizeFunction - getCounterSize
+
+  Type/Codec-related:
+  - dataType - Counter
+  - dataArgsType - CounterArgs
+  - codecFunction - getCounterCodec
+  - encoderFunction - getCounterEncoder
+  - decoderFunction - getCounterDecoder
+
+  Instruction-related:
+  - instructionType - IncrementInstruction
+  - instructionSyncFunction - getIncrementInstruction
+  - instructionAsyncFunction - getIncrementInstructionAsync
+  - instructionSyncInputType - IncrementInput
+  - instructionAsyncInputType - IncrementAsyncInput
+  - instructionDataType - IncrementInstructionData
+  - instructionExtraType - IncrementInstructionExtra
+  - instructionParsedType - ParsedIncrementInstruction
+  - instructionParseFunction - parseIncrementInstruction
+
+  PDA-related:
+  - pdaFindFunction - findUserPda
+  - pdaSeedsType - UserSeeds
+
+  Discriminated Union-related:
+  - discriminatedUnionDiscriminator - __kind (field name)
+  - discriminatedUnionFunction - event (constructor)
+  - discriminatedUnionVariant - Quit (variant name)
+  - isDiscriminatedUnionFunction - isEvent (type guard)
+
+  Program-related:
+  - programAddressConstant - MY_PROGRAM_PROGRAM_ADDRESS
+  - programAccountsEnum - MyProgramAccount
+  - programAccountsEnumVariant - Counter
+  - programAccountsIdentifierFunction - identifyMyProgramAccount
+  - programInstructionsEnum - MyProgramInstruction
+  - programInstructionsEnumVariant - Increment
+  - programInstructionsIdentifierFunction - identifyMyProgramInstruction
+  - programInstructionsParsedUnionType - ParsedMyProgramInstruction
+  - programErrorConstant - INVALID_AUTHORITY
+  - programErrorConstantPrefix - MY_PROGRAM_ERROR__
+  - programErrorUnion - MyProgramError
+  - programErrorMessagesMap - myProgramErrorMessages
+  - programGetErrorMessageFunction - getMyProgramErrorMessage
+  - programIsErrorFunction - isMyProgramError
+
+  Enum-related:
+  - enumVariant - Active
+
+  Other:
+  - constant - MY_CONSTANT
+  - constantFunction - getMyConstantBytes
+  - resolverFunction - myResolver
+
+  Example from Tests (test/types/discriminatedUnions.test.ts:73-93)
+
+  // Default: discriminator field is '__kind'
+  export type Event =
+      | { __kind: 'Quit' }
+      | { __kind: 'Write'; fields: readonly [string] }
+
+  // Custom: change discriminator to 'type'
+  renderVisitor(path, {
+      nameTransformers: {
+          discriminatedUnionDiscriminator: () => 'type'
+      }
+  })
+
+  // Result:
+  export type Event =
+      | { type: 'Quit' }
+      | { type: 'Write'; fields: readonly [string] }
+
+  Practical Example
+
+  // Make API more Angular-style with 'get' prefix everywhere
+  renderVisitor(path, {
+      nameTransformers: {
+          accountFetchFunction: (name) => `get${pascalCase(name)}`,
+          accountFetchAllFunction: (name) => `getAll${pascalCase(name)}`,
+          instructionSyncFunction: (name) =>
+  `get${pascalCase(name)}Instruction`,
+          pdaFindFunction: (name) => `get${pascalCase(name)}Pda`,
+      }
+  })
+
+  // Before:
+  fetchCounter(), fetchAllCounter(), getIncrementInstruction(), findUserPda()
+
+  // After:
+  getCounter(), getAllCounter(), getIncrementInstruction(), getUserPda()
+
+  ---
+  Summary
+
+  These three features work together to give you complete control over code
+  generation:
+
+  1. Custom Data - Skip generating types and use your own implementations
+  2. Link Overrides - Control where imports point to
+  3. Name Transformers - Customize every single generated name
+
+  Common Pattern:
+  renderVisitor('src/generated', {
+      // 1. Don't generate Counter account data, use my implementation
+      customAccountData: [{
+          name: 'counter',
+          extract: true,
+          importFrom: 'hooked/accounts'
+      }],
+
+      // 2. Import counter helpers from custom location
+      linkOverrides: {
+          accounts: { counter: 'hooked/accounts' }
+      },
+
+      // 3. Use my naming conventions
+      nameTransformers: {
+          accountFetchFunction: (name) => `load${pascalCase(name)}`,
+          instructionSyncFunction: (name) => `build${pascalCase(name)}Tx`
+      }
+  })
+
+✻ Brewed for 1m 25s
