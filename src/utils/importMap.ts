@@ -42,6 +42,29 @@ const DEFAULT_INTERNAL_MODULE_MAP: Record<string, string> = {
     types: '../types',
 };
 
+const NODE_ESM_BARREL_MODULES = new Set<string>([
+    '.',
+    '..',
+    DEFAULT_INTERNAL_MODULE_MAP.errors,
+    DEFAULT_INTERNAL_MODULE_MAP.generated,
+    DEFAULT_INTERNAL_MODULE_MAP.generatedAccounts,
+    DEFAULT_INTERNAL_MODULE_MAP.generatedErrors,
+    DEFAULT_INTERNAL_MODULE_MAP.generatedInstructions,
+    DEFAULT_INTERNAL_MODULE_MAP.generatedPdas,
+    DEFAULT_INTERNAL_MODULE_MAP.generatedPrograms,
+    DEFAULT_INTERNAL_MODULE_MAP.generatedTypes,
+    DEFAULT_INTERNAL_MODULE_MAP.hooked,
+    DEFAULT_INTERNAL_MODULE_MAP.shared,
+    DEFAULT_INTERNAL_MODULE_MAP.types,
+    './accounts',
+    './errors',
+    './instructions',
+    './pdas',
+    './programs',
+    './shared',
+    './types',
+]);
+
 type ImportInput = string;
 type Module = string;
 type UsedIdentifier = string;
@@ -123,10 +146,19 @@ export function importMapToString(
     importMap: ImportMap,
     dependencyMap: Record<string, string> = {},
     useGranularImports = false,
+    emitNodeEsmSpecifiers = false,
 ): string {
     const resolvedMap = resolveImportMapModules(importMap, dependencyMap, useGranularImports);
+    const resolvedEsmMap = emitNodeEsmSpecifiers
+        ? mergeImportMaps(
+              [...resolvedMap.entries()].map(([module, imports]) => {
+                  const resolvedModule = toNodeEsmModuleSpecifier(module);
+                  return new Map([[resolvedModule, imports]]);
+              }),
+          )
+        : resolvedMap;
 
-    return [...resolvedMap.entries()]
+    return [...resolvedEsmMap.entries()]
         .sort(([a], [b]) => {
             const relative = Number(a.startsWith('.')) - Number(b.startsWith('.'));
             // Relative imports go last.
@@ -170,6 +202,24 @@ function resolveImportMapModules(
             return new Map([[resolvedModule, imports]]);
         }),
     );
+}
+
+export function toNodeEsmModuleSpecifier(specifier: string): string {
+    if (!specifier.startsWith('.')) return specifier;
+    const normalized = normalizeModuleSpecifier(specifier);
+    if (hasFileExtension(normalized)) return normalized;
+    if (NODE_ESM_BARREL_MODULES.has(normalized)) return `${normalized}/index.js`;
+    return `${normalized}.js`;
+}
+
+function normalizeModuleSpecifier(specifier: string): string {
+    return specifier.endsWith('/') ? specifier.slice(0, -1) : specifier;
+}
+
+function hasFileExtension(specifier: string): boolean {
+    const lastSegment = specifier.split('/').pop() ?? '';
+    if (lastSegment === '' || lastSegment === '.' || lastSegment === '..') return false;
+    return lastSegment.lastIndexOf('.') > 0;
 }
 
 function importInfoToString({ importedIdentifier, isType, usedIdentifier }: ImportInfo): string {

@@ -21,6 +21,7 @@ export type GetRenderMapOptions = {
     customInstructionData?: CustomDataOptions[];
     dependencyMap?: Record<string, string>;
     dependencyVersions?: Record<string, string>;
+    emitNodeEsmSpecifiers?: boolean;
     internalNodes?: string[];
     linkOverrides?: LinkOverrides;
     nameTransformers?: Partial<NameTransformers>;
@@ -35,6 +36,7 @@ export type RenderScope = {
     customInstructionData: ParsedCustomDataOptions;
     dependencyMap: Record<string, string>;
     dependencyVersions: Record<string, string>;
+    emitNodeEsmSpecifiers: boolean;
     getImportFrom: GetImportFromFunction;
     linkables: LinkableDictionary;
     nameApi: NameApi;
