@@ -48,7 +48,7 @@ test('it renders instruction accounts that can either be signer or non-signer', 
     const renderMap = visit(node, getRenderMapVisitor());
 
     // Then we expect the input to be rendered as either a signer or non-signer.
-    await renderMapContains(renderMap, 'instructions/myProgram/myInstruction.ts', [
+    await renderMapContains(renderMap, 'instructions/myInstruction.ts', [
         'myAccount: Address<TAccountMyAccount> | TransactionSigner<TAccountMyAccount>;',
     ]);
 });
@@ -81,7 +81,7 @@ test('it renders extra arguments that default on each other', async () => {
     const renderMap = visit(node, getRenderMapVisitor());
 
     // Then we expect the following code to be rendered.
-    await renderMapContains(renderMap, 'instructions/myProgram/create.ts', [
+    await renderMapContains(renderMap, 'instructions/create.ts', [
         'const args = { ...input }',
         'if (!args.foo) { args.foo = expectSome(args.bar); }',
     ]);
@@ -110,7 +110,7 @@ test('it renders the args variable on the async function only if the extra argum
     const renderMap = visit(node, getRenderMapVisitor({ asyncResolvers: ['myAsyncResolver'] }));
 
     // And split the async and sync functions.
-    const [asyncFunction, syncFunction] = getFromRenderMap(renderMap, 'instructions/myProgram/create.ts').content.split(
+    const [asyncFunction, syncFunction] = getFromRenderMap(renderMap, 'instructions/create.ts').content.split(
         /export\s+function\s+getCreateInstruction/,
     );
 
@@ -150,7 +150,7 @@ test('it only renders the args variable on the async function if the extra argum
     const renderMap = visit(node, getRenderMapVisitor({ asyncResolvers: ['myAsyncResolver'] }));
 
     // And split the async and sync functions.
-    const [asyncFunction, syncFunction] = getFromRenderMap(renderMap, 'instructions/myProgram/create.ts').content.split(
+    const [asyncFunction, syncFunction] = getFromRenderMap(renderMap, 'instructions/create.ts').content.split(
         /export\s+function\s+getCreateInstruction/,
     );
 
@@ -195,12 +195,12 @@ test('it renders instruction accounts with linked PDAs as default value', async 
     const renderMap = visit(node, getRenderMapVisitor());
 
     // Then we expect the following default value to be rendered.
-    await renderMapContains(renderMap, 'instructions/counter/increment.ts', [
+    await renderMapContains(renderMap, 'instructions/increment.ts', [
         'if (!accounts.counter.value) { ' +
             'accounts.counter.value = await findCounterPda( { authority: expectAddress ( accounts.authority.value ) } ); ' +
             '}',
     ]);
-    await renderMapContainsImports(renderMap, 'instructions/counter/increment.ts', { '../../pdas': ['findCounterPda'] });
+    await renderMapContainsImports(renderMap, 'instructions/increment.ts', { '../pdas': ['findCounterPda'] });
 });
 
 test('it renders instruction accounts with linked PDA default values that point to another account as the program', async () => {
@@ -243,12 +243,12 @@ test('it renders instruction accounts with linked PDA default values that point 
     const renderMap = visit(node, getRenderMapVisitor());
 
     // Then we expect the following default value to be rendered.
-    await renderMapContains(renderMap, 'instructions/counter/increment.ts', [
+    await renderMapContains(renderMap, 'instructions/increment.ts', [
         'if (!accounts.counter.value) { ' +
             'accounts.counter.value = await findCounterPda( { authority: expectAddress ( accounts.authority.value ) }, { programAddress: expectAddress ( accounts.myProgram.value ) } ); ' +
             '}',
     ]);
-    await renderMapContainsImports(renderMap, 'instructions/counter/increment.ts', { '../../pdas': ['findCounterPda'] });
+    await renderMapContainsImports(renderMap, 'instructions/increment.ts', { '../pdas': ['findCounterPda'] });
 });
 
 test('it renders instruction accounts with inlined PDAs as default value', async () => {
@@ -285,7 +285,7 @@ test('it renders instruction accounts with inlined PDAs as default value', async
     const renderMap = visit(node, getRenderMapVisitor());
 
     // Then we expect the following default value to be rendered.
-    await renderMapContains(renderMap, 'instructions/counter/increment.ts', [
+    await renderMapContains(renderMap, 'instructions/increment.ts', [
         'if (!accounts.counter.value) { ' +
             'accounts.counter.value = await getProgramDerivedAddress( { ' +
             '  programAddress, ' +
@@ -296,7 +296,7 @@ test('it renders instruction accounts with inlined PDAs as default value', async
             '} ); ' +
             '}',
     ]);
-    await renderMapContainsImports(renderMap, 'instructions/counter/increment.ts', {
+    await renderMapContainsImports(renderMap, 'instructions/increment.ts', {
         '@solana/kit': ['getProgramDerivedAddress'],
     });
 });
@@ -338,7 +338,7 @@ test('it renders instruction accounts with inlined PDA default values that point
     const renderMap = visit(node, getRenderMapVisitor());
 
     // Then we expect the following default value to be rendered.
-    await renderMapContains(renderMap, 'instructions/counter/increment.ts', [
+    await renderMapContains(renderMap, 'instructions/increment.ts', [
         'if (!accounts.counter.value) { ' +
             'accounts.counter.value = await getProgramDerivedAddress( { ' +
             '  programAddress: expectAddress(accounts.myProgram.value), ' +
@@ -349,7 +349,7 @@ test('it renders instruction accounts with inlined PDA default values that point
             '} ); ' +
             '}',
     ]);
-    await renderMapContainsImports(renderMap, 'instructions/counter/increment.ts', {
+    await renderMapContainsImports(renderMap, 'instructions/increment.ts', {
         '@solana/kit': ['getProgramDerivedAddress'],
     });
 });
@@ -389,7 +389,7 @@ test('it renders instruction accounts with inlined PDAs from another program as 
     const renderMap = visit(node, getRenderMapVisitor());
 
     // Then we expect the following default value to be rendered.
-    await renderMapContains(renderMap, 'instructions/counter/increment.ts', [
+    await renderMapContains(renderMap, 'instructions/increment.ts', [
         'if (!accounts.counter.value) { ' +
             'accounts.counter.value = await getProgramDerivedAddress( { ' +
             "  programAddress: '2222' as Address<'2222'>, " +
@@ -400,7 +400,7 @@ test('it renders instruction accounts with inlined PDAs from another program as 
             '} ); ' +
             '}',
     ]);
-    await renderMapContainsImports(renderMap, 'instructions/counter/increment.ts', {
+    await renderMapContainsImports(renderMap, 'instructions/increment.ts', {
         '@solana/kit': ['Address', 'getProgramDerivedAddress'],
     });
 });
@@ -431,7 +431,7 @@ test('it renders constants for instruction field discriminators', async () => {
 
     // Then we expect the following constant and function to be rendered
     // And we expect the field default value to use that constant.
-    await renderMapContains(renderMap, 'instructions/myProgram/myInstruction.ts', [
+    await renderMapContains(renderMap, 'instructions/myInstruction.ts', [
         'export const MY_INSTRUCTION_MY_DISCRIMINATOR = 42;',
         'export function getMyInstructionMyDiscriminatorBytes() { return getU64Encoder().encode(MY_INSTRUCTION_MY_DISCRIMINATOR); }',
         '(value) => ({ ...value, myDiscriminator: MY_INSTRUCTION_MY_DISCRIMINATOR })',
@@ -458,7 +458,7 @@ test('it renders constants for instruction constant discriminators', async () =>
     const renderMap = visit(node, getRenderMapVisitor());
 
     // Then we expect the following constants and functions to be rendered.
-    await renderMapContains(renderMap, 'instructions/myProgram/myInstruction.ts', [
+    await renderMapContains(renderMap, 'instructions/myInstruction.ts', [
         'export const MY_INSTRUCTION_DISCRIMINATOR = new Uint8Array([ 17, 17 ]);',
         'export function getMyInstructionDiscriminatorBytes() { return getBytesEncoder().encode(MY_INSTRUCTION_DISCRIMINATOR); }',
         'export const MY_INSTRUCTION_DISCRIMINATOR2 = new Uint8Array([ 34, 34 ]);',
@@ -498,10 +498,10 @@ test('it can override the import of a resolver value node', async () => {
     );
 
     // Then we expect the resolver to be exported.
-    await renderMapContains(renderMap, 'instructions/myProgram/myInstruction.ts', ['myResolver(resolverScope)']);
+    await renderMapContains(renderMap, 'instructions/myInstruction.ts', ['myResolver(resolverScope)']);
 
     // And its import path to be overridden.
-    await renderMapContainsImports(renderMap, 'instructions/myProgram/myInstruction.ts', {
+    await renderMapContainsImports(renderMap, 'instructions/myInstruction.ts', {
         someModule: ['myResolver'],
     });
 });
@@ -524,7 +524,7 @@ test('it renders optional config that can override the program address', async (
 
     // Then we expect an optional config parameter with an optional programAddress field
     // And we expect this to be used to override programAddress if it is set
-    await renderMapContains(renderMap, 'instructions/myProgram/myInstruction.ts', [
+    await renderMapContains(renderMap, 'instructions/myInstruction.ts', [
         'config?: { programAddress?: TProgramAddress; }',
         'programAddress = config?.programAddress ?? MY_PROGRAM_PROGRAM_ADDRESS',
     ]);
@@ -542,10 +542,10 @@ test('it renders instructions with no accounts and no data', async () => {
     const renderMap = visit(node, getRenderMapVisitor());
 
     // Then the instruction input type is generated as an empty object.
-    await renderMapContains(renderMap, 'instructions/myProgram/myInstruction.ts', ['export type MyInstructionInput = {};']);
+    await renderMapContains(renderMap, 'instructions/myInstruction.ts', ['export type MyInstructionInput = {};']);
 
     // But the instruction function does not use it as an argument.
-    await renderMapDoesNotContain(renderMap, 'instructions/myProgram/myInstruction.ts', ['input: MyInstructionInput']);
+    await renderMapDoesNotContain(renderMap, 'instructions/myInstruction.ts', ['input: MyInstructionInput']);
 });
 
 test('it renders instructions with no accounts but with some omitted data', async () => {
@@ -573,10 +573,10 @@ test('it renders instructions with no accounts but with some omitted data', asyn
     const renderMap = visit(node, getRenderMapVisitor());
 
     // Then the instruction input type is generated as an empty object.
-    await renderMapContains(renderMap, 'instructions/myProgram/myInstruction.ts', ['export type MyInstructionInput = {};']);
+    await renderMapContains(renderMap, 'instructions/myInstruction.ts', ['export type MyInstructionInput = {};']);
 
     // But the instruction function does not use it as an argument.
-    await renderMapDoesNotContain(renderMap, 'instructions/myProgram/myInstruction.ts', ['input: MyInstructionInput']);
+    await renderMapDoesNotContain(renderMap, 'instructions/myInstruction.ts', ['input: MyInstructionInput']);
 });
 
 test('it renders instructions with no accounts but with some arguments', async () => {
@@ -597,7 +597,7 @@ test('it renders instructions with no accounts but with some arguments', async (
 
     // Then we expect the following input type to be rendered
     // and used as an argument of the instruction function.
-    await renderMapContains(renderMap, 'instructions/myProgram/myInstruction.ts', [
+    await renderMapContains(renderMap, 'instructions/myInstruction.ts', [
         "export type MyInstructionInput = { myArgument: MyInstructionInstructionDataArgs['myArgument']; };",
         'input: MyInstructionInput',
     ]);
@@ -621,7 +621,7 @@ test('it renders instructions with no arguments but with some accounts', async (
 
     // Then we expect the following input type to be rendered
     // and used as an argument of the instruction function.
-    await renderMapContains(renderMap, 'instructions/myProgram/myInstruction.ts', [
+    await renderMapContains(renderMap, 'instructions/myInstruction.ts', [
         'export type MyInstructionInput <TAccountMyAccount extends string = string> = { myAccount: Address<TAccountMyAccount>; };',
         'input: MyInstructionInput<TAccountMyAccount>',
     ]);
