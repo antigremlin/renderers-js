@@ -10,6 +10,7 @@ import {
 import { createRenderMap, mergeRenderMaps } from '@codama/renderers-core';
 import {
     extendVisitor,
+    findProgramNodeFromPath,
     getByteSizeVisitor,
     getResolvedInstructionInputsVisitor,
     LinkableDictionary,
@@ -25,6 +26,7 @@ import {
     getAccountPageFragment,
     getErrorPageFragment,
     getIndexPageFragment,
+    getIndexPageFragmentFromPaths,
     getInstructionPageFragment,
     getPdaPageFragment,
     getProgramPageFragment,
@@ -48,6 +50,7 @@ import { getTypeManifestVisitor } from './getTypeManifestVisitor';
 export function getRenderMapVisitor(options: GetRenderMapOptions = {}) {
     const linkables = new LinkableDictionary();
     const stack = new NodeStack();
+    let useInstructionNamespaces = false;
 
     const customAccountData = parseCustomDataOptions(options.customAccountData ?? [], 'AccountData');
     const customInstructionData = parseCustomDataOptions(options.customInstructionData ?? [], 'InstructionData');
@@ -83,6 +86,32 @@ export function getRenderMapVisitor(options: GetRenderMapOptions = {}) {
         }) as TFragment;
     };
 
+    const instructionDependencyMap = {
+        errors: '../../errors',
+        generated: '../..',
+        generatedAccounts: '../../accounts',
+        generatedErrors: '../../errors',
+        generatedInstructions: '../../instructions',
+        generatedPdas: '../../pdas',
+        generatedPrograms: '../../programs',
+        generatedTypes: '../../types',
+        hooked: '../../../hooked',
+        shared: '../../shared',
+        types: '../../types',
+        ...renderScopeWithTypeManifestVisitor.dependencyMap,
+    };
+
+    const getInstructionPath = (node: { name: string }, instructionPath: NodePath<InstructionNode>) => {
+        if (!useInstructionNamespaces) {
+            return `instructions/${camelCase(node.name)}.ts`;
+        }
+        const programNode = findProgramNodeFromPath(instructionPath);
+        if (!programNode) {
+            throw new Error('Instruction must be visited inside a program.');
+        }
+        return `instructions/${camelCase(programNode.name)}/${camelCase(node.name)}.ts`;
+    };
+
     return pipe(
         staticVisitor(() => createRenderMap<Fragment>(), {
             keys: ['rootNode', 'programNode', 'pdaNode', 'accountNode', 'definedTypeNode', 'instructionNode'],
@@ -112,15 +141,17 @@ export function getRenderMapVisitor(options: GetRenderMapOptions = {}) {
                 },
 
                 visitInstruction(node) {
+                    const instructionPath = stack.getPath('instructionNode');
                     return createRenderMap(
-                        `instructions/${camelCase(node.name)}.ts`,
+                        getInstructionPath(node, instructionPath),
                         asPage(
                             getInstructionPageFragment({
                                 ...renderScope,
-                                instructionPath: stack.getPath('instructionNode'),
+                                instructionPath,
                                 resolvedInputs: visit(node, resolvedInstructionInputVisitor),
                                 size: visit(node, byteSizeVisitor),
                             }),
+                            useInstructionNamespaces ? instructionDependencyMap : undefined,
                         ),
                     );
                 },
@@ -164,6 +195,16 @@ export function getRenderMapVisitor(options: GetRenderMapOptions = {}) {
                     const instructionsToExport = getAllInstructionsWithSubs(node, {
                         leavesOnly: !renderScope.renderParentInstructions,
                     }).filter(isNotInternal);
+                    useInstructionNamespaces = getAllPrograms(node).length > 1;
+                    const instructionPathsToExport = useInstructionNamespaces
+                        ? getAllPrograms(node).flatMap(program =>
+                              getAllInstructionsWithSubs(program, {
+                                  leavesOnly: !renderScope.renderParentInstructions,
+                              })
+                                  .filter(isNotInternal)
+                                  .map(instruction => `${camelCase(program.name)}/${camelCase(instruction.name)}`),
+                          )
+                        : [];
                     const definedTypesToExport = getAllDefinedTypes(node).filter(isNotInternal);
                     const hasAnythingToExport =
                         programsToExport.length > 0 ||
@@ -191,7 +232,15 @@ export function getRenderMapVisitor(options: GetRenderMapOptions = {}) {
                             ),
                             ['index.ts']: asPage(getRootIndexPageFragment(scope)),
                             ['instructions/index.ts']: asPage(
-                                getIndexPageFragment(instructionsToExport, renderScope.emitNodeEsmSpecifiers),
+                                useInstructionNamespaces
+                                    ? getIndexPageFragmentFromPaths(
+                                          instructionPathsToExport,
+                                          renderScope.emitNodeEsmSpecifiers,
+                                      )
+                                    : getIndexPageFragment(
+                                          instructionsToExport,
+                                          renderScope.emitNodeEsmSpecifiers,
+                                      ),
                             ),
                             ['pdas/index.ts']: asPage(
                                 getIndexPageFragment(pdasToExport, renderScope.emitNodeEsmSpecifiers),
