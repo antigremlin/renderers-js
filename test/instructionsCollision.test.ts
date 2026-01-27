@@ -24,8 +24,8 @@ test('it namespaces instruction files by program name', async () => {
 
     const renderMap = visit(node, getRenderMapVisitor());
 
-    await renderMapContains(renderMap, 'instructions/alpha/initialize.ts', ['ALPHA_PROGRAM_PROGRAM_ADDRESS']);
-    await renderMapContains(renderMap, 'instructions/beta/initialize.ts', ['BETA_PROGRAM_PROGRAM_ADDRESS']);
+    await renderMapContains(renderMap, 'instructions/alpha/initialize.ts', ['ALPHA_PROGRAM_ADDRESS']);
+    await renderMapContains(renderMap, 'instructions/beta/initialize.ts', ['BETA_PROGRAM_ADDRESS']);
 
     const indexContent = getFromRenderMap(renderMap, 'instructions/index.ts').content;
     const alphaExports = indexContent.match(/export \* from '\.\/alpha\/initialize';/g) ?? [];
